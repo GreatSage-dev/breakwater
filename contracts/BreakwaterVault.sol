@@ -61,6 +61,9 @@ contract BreakwaterVault {
     bytes32 public lastReconciliationHash;
     uint256 private _locked = 1;
 
+    int24 public constant MIN_TICK = -887272;
+    int24 public constant MAX_TICK = 887272;
+
     error Unauthorized();
     error Reentrant();
     error InvalidPolicy();
@@ -68,6 +71,7 @@ contract BreakwaterVault {
     error SlippageExceeded(uint16 requestedBps, uint16 maxBps);
     error DivergenceBreakerTripped(uint16 divergenceBps, uint16 breakerBps);
     error RangeOutOfBounds(int24 halfWidth, int24 minHalf, int24 maxHalf);
+    error TickOutOfBounds(int24 tickLower, int24 tickUpper);
     error AlreadyExited();
     error ZeroAmount();
 
@@ -231,7 +235,12 @@ contract BreakwaterVault {
         if (halfWidthTicks < policy.minRangeHalfWidthTicks || halfWidthTicks > policy.maxRangeHalfWidthTicks) {
             revert RangeOutOfBounds(halfWidthTicks, policy.minRangeHalfWidthTicks, policy.maxRangeHalfWidthTicks);
         }
-        if (liquidityUnits == 0) revert ZeroAmount();
+        if (liquidityUnits == 0 || (position.whskBalance18 == 0 && position.usdtBalance6 == 0)) revert ZeroAmount();
+        int256 lowerCheck = int256(centerTick) - int256(halfWidthTicks);
+        int256 upperCheck = int256(centerTick) + int256(halfWidthTicks);
+        if (lowerCheck < int256(MIN_TICK) || upperCheck > int256(MAX_TICK)) {
+            revert TickOutOfBounds(int24(lowerCheck), int24(upperCheck));
+        }
 
         nonce += 1;
         position.regime = divergenceBps > (policy.divergenceCircuitBreakerBps / 2) ? Regime.ELEVATED : Regime.CALM;

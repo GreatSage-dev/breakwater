@@ -127,4 +127,31 @@ describe("BreakwaterVault", function () {
     }
     expect(invalidBlocked).to.equal(true);
   });
+
+  it("AUDIT REGRESSION (B1): blocks out-of-bounds Uniswap V3 ticks and zero-inventory deploys", async function () {
+    const [owner, operator] = await ethers.getSigners();
+    const Vault = await ethers.getContractFactory("BreakwaterVault");
+
+    // Zero-inventory vault must refuse deployCalmRange
+    const emptyVault = await Vault.deploy(MOCK_POOL, operator.address, 0n, 0n);
+    await emptyVault.waitForDeployment();
+    let emptyBlocked = false;
+    try {
+      await emptyVault.connect(operator).deployCalmRange(-301538, 120, 1_000n, 10, 10, 0n, ethers.id("EMPTY"));
+    } catch (err) {
+      emptyBlocked = String(err.message).includes("ZeroAmount");
+    }
+    expect(emptyBlocked).to.equal(true);
+
+    // Tick exceeding Uniswap V3 MIN_TICK/MAX_TICK (-887272..887272) must revert TickOutOfBounds
+    const fundedVault = await Vault.deploy(MOCK_POOL, operator.address, INITIAL_WHSK, INITIAL_USDT);
+    await fundedVault.waitForDeployment();
+    let tickBlocked = false;
+    try {
+      await fundedVault.connect(operator).deployCalmRange(887250, 120, 1_000n, 10, 10, 0n, ethers.id("TICK_OOB"));
+    } catch (err) {
+      tickBlocked = String(err.message).includes("TickOutOfBounds");
+    }
+    expect(tickBlocked).to.equal(true);
+  });
 });

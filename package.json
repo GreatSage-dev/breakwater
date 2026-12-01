@@ -6,7 +6,7 @@
   "scripts": {
     "probe": "node scripts/phase0-probe.mjs",
     "compile": "npx hardhat compile",
-    "test:contracts": "npx hardhat test",
+    "test:contracts": "npx hardhat test test/BreakwaterVault.test.cjs",
     "test:backend": "node --test test/backend.test.mjs",
     "test": "npm run test:contracts && npm run test:backend",
     "start": "node src/server.mjs",
