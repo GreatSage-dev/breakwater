@@ -10,15 +10,21 @@
     "test:backend": "node --test test/backend.test.mjs",
     "test": "npm run test:contracts && npm run test:backend",
     "start": "node src/server.mjs",
+    "dev:web": "vite",
+    "build:web": "vite build",
     "deploy:testnet": "npx hardhat run scripts/deploy.cjs --network hskTestnet",
     "deploy:mainnet": "npx hardhat run scripts/deploy.cjs --network hskMainnet"
   },
   "dependencies": {
-    "ethers": "^6.13.4"
+    "ethers": "^6.13.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
+    "@vitejs/plugin-react": "^4.7.0",
     "chai": "^4.5.0",
-    "hardhat": "^2.22.17"
+    "hardhat": "^2.22.17",
+    "vite": "^6.4.6"
   }
 }

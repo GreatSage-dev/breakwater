@@ -1,6 +1,7 @@
 node_modules/
 artifacts/
 cache/
+dist/
 .env
 .env.*
 data/telemetry-cache.json

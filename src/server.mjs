@@ -1,8 +1,21 @@
 import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { fetchLiveTelemetry, HSK_CONFIG } from "./telemetry.mjs";
 import { classifyMarketRegime, parsePolicyDirective } from "./classifier.mjs";
 import { BreakwaterEngine } from "./engine.mjs";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = path.join(__dirname, "..", "dist");
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".json": "application/json; charset=utf-8"
+};
 const MAX_BODY_BYTES = 64 * 1024;
 
 function sendJson(res, status, data) {
@@ -133,6 +146,22 @@ export function createBreakwaterServer({ telemetryProvider = fetchLiveTelemetry 
           typeof body.reason === "string" && body.reason.trim() ? body.reason.trim() : undefined
         );
         return sendJson(res, 200, result);
+      }
+
+      // Serve built Vite SPA (dist/) for non-API GET routes when dist/index.html exists
+      if (req.method === "GET" && !pathname.startsWith("/api/") && fs.existsSync(path.join(DIST_DIR, "index.html"))) {
+        const cleanRel = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+        const candidate = path.resolve(DIST_DIR, cleanRel);
+        const filePath = candidate.startsWith(DIST_DIR) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()
+          ? candidate
+          : path.join(DIST_DIR, "index.html");
+        const ext = path.extname(filePath);
+        res.writeHead(200, {
+          "content-type": MIME[ext] || "application/octet-stream",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY"
+        });
+        return fs.createReadStream(filePath).pipe(res);
       }
 
       return sendJson(res, 404, { error: `Route not found: ${req.method} ${pathname}` });
