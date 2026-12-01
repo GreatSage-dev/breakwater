@@ -15,12 +15,31 @@ export const HSK_CONFIG = {
   gateTickerUrl: "https://api.gateio.ws/api/v4/spot/tickers?currency_pair=HSK_USDT"
 };
 
+// Verified Phase-0 live probe snapshot (2026-12-01) from HSK Mainnet 177 pool 0x4ff5...05dc + Gate.io.
+// Used only when both live RPC and warm disk cache are unreachable (Zero-Cold-Start Failsafe).
+const VERIFIED_PHASE0_SEED = {
+  source: "verified-seed-fallback",
+  timestamp: "2026-12-01T17:18:10.000Z",
+  chainId: 177,
+  pool: HSK_CONFIG.pool030,
+  feeTierBps: 30,
+  tick: -301538,
+  liquidity: "1475813786831558685",
+  dexPrice: 0.080361,
+  cexPrice: 0.08077,
+  cexBid: 0.08076,
+  cexAsk: 0.08093,
+  cexVolume24hUsdt: 23007.4,
+  spreadBps: -51,
+  absSpreadBps: 51
+};
+
 async function ethCall(rpc, to, data) {
   const res = await fetch(rpc, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),
-    signal: AbortSignal.timeout(7000)
+    signal: AbortSignal.timeout(9000)
   });
   const json = await res.json();
   if (json.error) throw new Error(json.error.message || "RPC error");
@@ -36,7 +55,7 @@ function decodeInt24(hex64) {
 export async function fetchLiveTelemetry() {
   try {
     const [gateRes, slot0Hex, liqHex] = await Promise.all([
-      fetch(HSK_CONFIG.gateTickerUrl, { signal: AbortSignal.timeout(7000) }).then((r) => r.json()),
+      fetch(HSK_CONFIG.gateTickerUrl, { signal: AbortSignal.timeout(9000) }).then((r) => r.json()),
       ethCall(HSK_CONFIG.mainnetRpc, HSK_CONFIG.pool030, "0x3850c7bd"),
       ethCall(HSK_CONFIG.mainnetRpc, HSK_CONFIG.pool030, "0x1a686502")
     ]);
@@ -67,14 +86,18 @@ export async function fetchLiveTelemetry() {
       absSpreadBps: Math.abs(spreadBps)
     };
 
-    fs.mkdirSync(path.dirname(CACHE_PATH), { recursive: true });
-    fs.writeFileSync(CACHE_PATH, JSON.stringify(snapshot, null, 2));
+    try {
+      fs.mkdirSync(path.dirname(CACHE_PATH), { recursive: true });
+      fs.writeFileSync(CACHE_PATH, JSON.stringify(snapshot, null, 2));
+    } catch {
+      // Read-only serverless filesystem (e.g. Vercel): skip disk write cleanly
+    }
     return snapshot;
   } catch (err) {
     if (fs.existsSync(CACHE_PATH)) {
       const cached = JSON.parse(fs.readFileSync(CACHE_PATH, "utf8"));
       return { ...cached, source: "disk-cache", fallbackReason: err.message };
     }
-    throw err;
+    return { ...VERIFIED_PHASE0_SEED, fallbackReason: err.message };
   }
 }

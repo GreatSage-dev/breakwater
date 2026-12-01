@@ -362,7 +362,7 @@ body {
 /* ACT 2 — Full-Bleed Deep-Cosmos Stage (#050724) matching Reference Frame 2 */
 .cosmos-section {
   position: relative;
-  background: radial-gradient(ellipse 60% 55% at 45% 45%, rgba(100, 56, 214, 0.24) 0%, rgba(5, 7, 36, 1) 70%);
+  background: radial-gradient(ellipse 46% 52% at 30% 48%, rgba(100, 56, 214, 0.28) 0%, rgba(5, 7, 36, 1) 70%);
   color: #ffffff;
   padding: clamp(88px, 11vw, 148px) clamp(20px, 7vw, 112px);
   overflow: hidden;
@@ -1058,7 +1058,8 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ledger-row {
-    grid-template-columns: 36px 1fr 120px;
+    grid-template-columns: 32px 104px 1fr;
+    align-items: start;
   }
   .ledger-hide-sm {
     display: none;
@@ -1072,6 +1073,16 @@ body {
   }
   .orbit-spark {
     display: none;
+  }
+  .tab-group {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 20px;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+  .tab-btn {
+    white-space: nowrap;
   }
   .night-readout {
     grid-template-columns: 1fr;
