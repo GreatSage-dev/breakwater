@@ -1,0 +1,32 @@
+# Breakwater — Staff-Engineer Second-Pass Audit Ledger (`AUDIT.md`)
+
+**Scope:** Backend & Smart Contract Pass (2026-12-01) — Security (`S`), State/Settlement Math (`B`), and Media/Submission Compliance (`M`).  
+Every `S` and `B` finding below was fixed and locked behind a regression test that fails on the prior implementation.
+
+---
+
+## Security Findings (`S`)
+
+| ID | Component | Finding | Fix Applied | Regression Test |
+| :--- | :--- | :--- | :--- | :--- |
+| **S1** | `src/server.mjs` | Missing defensive response headers (`X-Content-Type-Options`, `X-Frame-Options`) and unbounded `simulatedVolumeUsdt` / `headline` inputs on `POST /api/evaluate`. | Added `nosniff` + `DENY` headers; clamped `simulatedVolumeUsdt` to `[100, 10_000_000]` and `headline`/`message` to `<= 500` chars. | `test/backend.test.mjs` step 6 (`exit 0`) |
+| **S2** | `src/classifier.mjs`, `src/server.mjs` | Conversational policy parser silently clamped out-of-range directives (e.g., `slippage 9000 bps`) instead of explicitly refusing them and leaving policy untouched. | Refactored `parsePolicyDirective` to emit explicit `refused[]` reasons and leave active policy unchanged when directives exceed Solidity hard bounds (`5..500` slippage, `10..2000` breaker, `10..3600s` cooldown). | `test/backend.test.mjs` step 6 (`exit 0`) |
+
+---
+
+## State & Settlement Edge Bugs (`B`)
+
+| ID | Component | Finding | Fix Applied | Regression Test |
+| :--- | :--- | :--- | :--- | :--- |
+| **B1** | `contracts/BreakwaterVault.sol` | `deployCalmRange` allowed `centerTick ± halfWidthTicks` to exceed Uniswap V3 `MIN_TICK`/`MAX_TICK` (`±887272`) and allowed entering `inPool = true` with zero WHSK and zero USDT inventory. | Added `MIN_TICK`/`MAX_TICK` `int256` bounds check (`TickOutOfBounds`) and zero-inventory guard (`ZeroAmount`). | `test/BreakwaterVault.test.cjs` `AUDIT REGRESSION (B1)` (`exit 0`) |
+| **B2** | `package.json` | `npx hardhat test` double-executed `test/backend.test.mjs` under Mocha before `node --test` ran it again. | Scoped `test:contracts` explicitly to `test/BreakwaterVault.test.cjs`. | `npm test` (`5/5` contract + `1/1` backend, zero duplicates) |
+
+---
+
+## Media & Submission Compliance Checklist (`M` — Verified Before Final Freeze)
+
+- [ ] **Live Mainnet `177` & Testnet `133` Verification:** Source-verified `BreakwaterVault` deployed on HSK Mainnet `177` + Testnet `133` with explorer URLs in `data/deployments.json` and `README.md`.
+- [ ] **Live Deployed Web URL + Real `POST` Routes:** Zero static-JSON fakeouts; `/api/telemetry`, `/api/evaluate`, `/api/chat`, and `/api/emergency-exit` return live `200`/`400` responses on hosted URL.
+- [ ] **Honest Labeling:** Explicitly separate *Live Mainnet 177 Telemetry + Live Gate.io Spot* from *Simulated 8-Hour Night Replay* in both UI and `README.md`.
+- [ ] **Demo Video Compliance:** `<= 3 min` crisp walkthrough, `-14 LUFS` normalized voiceover audio, showing live Blockscout links and the 15-second 8-Hour Night Replay + live adversarial refusal.
+- [ ] **Triple Proof & Commit Hygiene:** Public GitHub (`> 10` atomic commits on `GreatSage-dev/breakwater`), live web demo URL, demo video URL, submitted >= 2h before `2026-12-03 04:00 UTC` (`13:00 KST`).

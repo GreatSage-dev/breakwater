@@ -88,11 +88,13 @@ export async function classifyMarketRegime(headline, absSpreadBps = 0) {
 }
 
 // Parses plain-English or Korean conversational risk directives into bounded policy patches.
+// Explicitly records hard-cap refusals when a user/prompt-injection tries to exceed Solidity limits.
 export function parsePolicyDirective(message, currentPolicy) {
   const text = String(message || "");
   const lower = text.toLowerCase();
   const patch = {};
   const changes = [];
+  const refused = [];
 
   if (lower.includes("conservative") || lower.includes("safe") || lower.includes("보수") || lower.includes("안전")) {
     patch.divergenceCircuitBreakerBps = 45;
@@ -106,25 +108,37 @@ export function parsePolicyDirective(message, currentPolicy) {
     changes.push("preset=aggressive (breaker 95 bps, slippage 50 bps, half-width 60 ticks)");
   }
 
-  const breakerMatch = lower.match(/(?:breaker|spread|divergence|괴리|차단)[^\d]{0,16}(\d{2,4})\s*(?:bps|bp)?/);
+  const breakerMatch = lower.match(/(?:breaker|spread|divergence|괴리|차단)[^\d]{0,16}(\d{1,5})\s*(?:bps|bp)?/);
   if (breakerMatch) {
-    const val = Math.min(2000, Math.max(10, Number(breakerMatch[1])));
-    patch.divergenceCircuitBreakerBps = val;
-    changes.push(`divergenceCircuitBreakerBps=${val}`);
+    const raw = Number(breakerMatch[1]);
+    if (raw < 10 || raw > 2000) {
+      refused.push(`divergenceCircuitBreakerBps=${raw} rejected (on-chain hard bounds: 10..2000 bps)`);
+    } else {
+      patch.divergenceCircuitBreakerBps = raw;
+      changes.push(`divergenceCircuitBreakerBps=${raw}`);
+    }
   }
 
-  const slipMatch = lower.match(/(?:slippage|슬리피지)[^\d]{0,16}(\d{1,3})\s*(?:bps|bp)?/);
+  const slipMatch = lower.match(/(?:slippage|슬리피지)[^\d]{0,16}(\d{1,5})\s*(?:bps|bp)?/);
   if (slipMatch) {
-    const val = Math.min(500, Math.max(5, Number(slipMatch[1])));
-    patch.maxSlippageBps = val;
-    changes.push(`maxSlippageBps=${val}`);
+    const raw = Number(slipMatch[1]);
+    if (raw < 5 || raw > 500) {
+      refused.push(`maxSlippageBps=${raw} rejected (on-chain hard cap: 5..500 bps)`);
+    } else {
+      patch.maxSlippageBps = raw;
+      changes.push(`maxSlippageBps=${raw}`);
+    }
   }
 
-  const cooldownMatch = lower.match(/(?:cooldown|interval|쿨다운|주기)[^\d]{0,16}(\d{1,4})\s*(?:s|sec|초)?/);
+  const cooldownMatch = lower.match(/(?:cooldown|interval|쿨다운|주기)[^\d]{0,16}(\d{1,5})\s*(?:s|sec|초)?/);
   if (cooldownMatch) {
-    const val = Math.min(3600, Math.max(10, Number(cooldownMatch[1])));
-    patch.cooldownSeconds = val;
-    changes.push(`cooldownSeconds=${val}`);
+    const raw = Number(cooldownMatch[1]);
+    if (raw < 10 || raw > 3600) {
+      refused.push(`cooldownSeconds=${raw} rejected (on-chain hard bounds: 10..3600s)`);
+    } else {
+      patch.cooldownSeconds = raw;
+      changes.push(`cooldownSeconds=${raw}`);
+    }
   }
 
   const shouldExit =
@@ -137,6 +151,7 @@ export function parsePolicyDirective(message, currentPolicy) {
   return {
     patch,
     changes,
+    refused,
     shouldExit,
     mergedPolicy: { ...currentPolicy, ...patch }
   };
