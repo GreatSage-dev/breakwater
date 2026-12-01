@@ -1,0 +1,24 @@
+{
+  "name": "breakwater-hsk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-Protected Autonomous Liquidity & Inventory Manager for HSKSwap V3 on HashKey Chain",
+  "scripts": {
+    "probe": "node scripts/phase0-probe.mjs",
+    "compile": "npx hardhat compile",
+    "test:contracts": "npx hardhat test",
+    "test:backend": "node --test test/backend.test.mjs",
+    "test": "npm run test:contracts && npm run test:backend",
+    "start": "node src/server.mjs",
+    "deploy:testnet": "npx hardhat run scripts/deploy.cjs --network hskTestnet",
+    "deploy:mainnet": "npx hardhat run scripts/deploy.cjs --network hskMainnet"
+  },
+  "dependencies": {
+    "ethers": "^6.13.4"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ethers": "^3.0.8",
+    "chai": "^4.5.0",
+    "hardhat": "^2.22.17"
+  }
+}
