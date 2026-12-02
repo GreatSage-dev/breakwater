@@ -31,7 +31,16 @@ function interpolateNight(minute) {
   return { clock, price, spread, note: prev.note, shocked: minute >= 254 };
 }
 
-export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRefreshTelemetry }) {
+export function Console({
+  onNavigate,
+  telemetry,
+  vaultState,
+  onStateChange,
+  onRefreshTelemetry,
+  refreshing = false,
+  apiError = null,
+  onRetry
+}) {
   const [activeTab, setActiveTab] = useState("cycle");
   const [headline, setHeadline] = useState("Steady HSKSwap orderflow with normal Hong Kong institutional volume");
   const [shockMoveBps, setShockMoveBps] = useState(0);
@@ -62,7 +71,7 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
     return () => clearInterval(id);
   }, [nightPlaying]);
 
-  async function runEvaluate(customHeadline, customShockBps) {
+  async function runEvaluate(customHeadline, customShockBps, customOverrideSpreadBps = null) {
     setBusy(true);
     setFeedback(null);
     try {
@@ -71,7 +80,9 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           headline: customHeadline ?? headline,
-          shockMoveBps: customShockBps ?? shockMoveBps
+          shockMoveBps: customShockBps ?? shockMoveBps,
+          overrideSpreadBps: customOverrideSpreadBps,
+          policy: vaultState?.policy
         })
       });
       const data = await res.json();
@@ -101,7 +112,7 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: msg })
+        body: JSON.stringify({ message: msg, policy: vaultState?.policy })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Copilot request failed");
@@ -125,7 +136,10 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
       const res = await fetch("/api/emergency-exit", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ reason: "1-click Console Emergency Unwind to 100% USDT" })
+        body: JSON.stringify({
+          reason: "1-click Console Emergency Unwind to 100% USDT",
+          policy: vaultState?.policy
+        })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Emergency exit failed");
@@ -135,7 +149,7 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
         text: `Emergency unwind complete: 100% inventory secured in USDT ($${data.state.position.usdtBalance}). Receipt ${data.receipt.reconciliationHash.slice(0, 14)}…`
       });
     } catch (err) {
-      setFeedback({ tone: "error", text: `Emergency exit error: ${err.message}` });
+      setFeedback({ tone: "error", text: `Emergency exit: ${err.message}` });
     } finally {
       setBusy(false);
     }
@@ -215,14 +229,31 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
           </div>
 
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <button type="button" className="btn-hairline" onClick={onRefreshTelemetry} disabled={busy}>
-              Refresh Mainnet 177
+            <button type="button" className="btn-hairline" onClick={onRefreshTelemetry} disabled={busy || refreshing}>
+              {refreshing ? "Refreshing Mainnet 177…" : "Refresh Mainnet 177"}
             </button>
-            <button type="button" className="btn-danger-hairline" onClick={triggerEmergencyExit} disabled={busy}>
-              Emergency Exit → 100% USDT
+            <button
+              type="button"
+              className="btn-danger-hairline"
+              onClick={triggerEmergencyExit}
+              disabled={busy || (!pos?.inPool && Number(pos?.whskBalance || 0) === 0)}
+              title={!pos?.inPool && Number(pos?.whskBalance || 0) === 0 ? "Already in 100% USDT safety mode" : "Unwind immediately to 100% USDT"}
+            >
+              {!pos?.inPool && Number(pos?.whskBalance || 0) === 0 ? "Secured in 100% USDT" : "Emergency Exit → 100% USDT"}
             </button>
           </div>
         </section>
+
+        {apiError && (
+          <div className="feedback-line is-error mono" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
+            <span>{apiError}</span>
+            {onRetry && (
+              <button type="button" className="btn-hairline" onClick={onRetry}>
+                Retry
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Live Telemetry & Position Strip (Pure Open Grid, Zero Box Soup) */}
         <section className="telemetry-strip" aria-label="Live pool and vault metrics">
@@ -245,7 +276,7 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
           </div>
 
           <div>
-            <div className="metric-label">Fees Harvested (4.1×)</div>
+            <div className="metric-label">Fees Harvested ({pos?.activeFeeMultiplier ?? "4.1×"})</div>
             <div className="metric-value mono" style={{ color: "var(--accent-calm)" }}>
               +${pos?.feesEarnedUsdt ?? "0.000000"}
             </div>
@@ -347,10 +378,22 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
                     const h = "Steady HSKSwap orderflow with normal Hong Kong institutional volume";
                     setHeadline(h);
                     setShockMoveBps(0);
-                    runEvaluate(h, 0);
+                    runEvaluate(h, 0, 15);
                   }}
                 >
-                  Calm HK Orderflow (Accelerator)
+                  Calm HK Orderflow (15 bps · 4.1×)
+                </button>
+                <button
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => {
+                    const h = "Live Mainnet 177 HSKSwap vs Gate.io spread check";
+                    setHeadline(h);
+                    setShockMoveBps(0);
+                    runEvaluate(h, 0, null);
+                  }}
+                >
+                  Live Pool Check ({telemetry ? `${telemetry.absSpreadBps} bps` : "Mainnet 177"})
                 </button>
                 <button
                   type="button"
@@ -359,7 +402,7 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
                     const h = "[긴급] 주요 거래소 입출금 중단 및 급락 변동성 경보";
                     setHeadline(h);
                     setShockMoveBps(185);
-                    runEvaluate(h, 185);
+                    runEvaluate(h, 185, null);
                   }}
                 >
                   Seoul Exchange Halt Shock (Brake)

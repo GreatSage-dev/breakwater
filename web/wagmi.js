@@ -1,6 +1,7 @@
 import { getDefaultConfig } from "@rainbow-me/rainbowkit";
 import { defineChain } from "viem";
-import { http } from "wagmi";
+import { createConfig, http } from "wagmi";
+import { injected } from "wagmi/connectors";
 
 export const hashkeyMainnet = defineChain({
   id: 177,
@@ -27,18 +28,25 @@ export const hashkeyTestnet = defineChain({
   testnet: true
 });
 
-// Set VITE_WALLETCONNECT_PROJECT_ID in .env / Vercel for mobile WalletConnect QR pairing.
-// Injected EIP-6963 wallets (OKX Wallet, MetaMask, Rabby, Coinbase) connect natively with zero config.
-const WALLETCONNECT_PROJECT_ID =
-  import.meta.env.VITE_WALLETCONNECT_PROJECT_ID || "00000000000000000000000000000000";
+const wcProjectId = (import.meta.env.VITE_WALLETCONNECT_PROJECT_ID || "").trim();
+const transports = {
+  [hashkeyMainnet.id]: http("https://hashkey.drpc.org"),
+  [hashkeyTestnet.id]: http("https://testnet.hsk.xyz")
+};
 
-export const wagmiConfig = getDefaultConfig({
-  appName: "Breakwater — HSKSwap V3 Vault",
-  projectId: WALLETCONNECT_PROJECT_ID,
-  chains: [hashkeyMainnet, hashkeyTestnet],
-  transports: {
-    [hashkeyMainnet.id]: http("https://hashkey.drpc.org"),
-    [hashkeyTestnet.id]: http("https://testnet.hsk.xyz")
-  },
-  ssr: false
-});
+// Use full RainbowKit + WalletConnect QR when VITE_WALLETCONNECT_PROJECT_ID is configured;
+// otherwise use EIP-6963 injected discovery (OKX Wallet, MetaMask, Rabby, Coinbase) with zero broken relay errors.
+export const wagmiConfig = wcProjectId
+  ? getDefaultConfig({
+      appName: "Breakwater — HSKSwap V3 Vault",
+      projectId: wcProjectId,
+      chains: [hashkeyMainnet, hashkeyTestnet],
+      transports,
+      ssr: false
+    })
+  : createConfig({
+      chains: [hashkeyMainnet, hashkeyTestnet],
+      connectors: [injected()],
+      transports,
+      ssr: false
+    });

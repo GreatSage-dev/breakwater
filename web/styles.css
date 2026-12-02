@@ -5,7 +5,7 @@
   --bg-cosmos-deep: #0d091f;
   --ink-primary: #0d091f;
   --ink-secondary: #4f4b63;
-  --ink-muted: #9b97ad;
+  --ink-muted: #656178;
   --accent-purple: #6438d6;
   --accent-purple-hover: #532ac0;
   --accent-lavender: #aa8eff;
@@ -43,6 +43,14 @@ body {
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* WCAG 2.2 AA visible keyboard focus ring across all interactive elements */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent-purple);
+  outline-offset: 3px;
 }
 
 /* Top Navigation — open glassmorphic bar, zero cluttered pill soup */

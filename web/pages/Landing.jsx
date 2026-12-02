@@ -89,7 +89,7 @@ export function Landing({ onNavigate, telemetry }) {
           <a className="nav-link" href="#faq">FAQ</a>
         </nav>
         <div className="nav-actions">
-          <button type="button" className="btn-primary" onClick={() => onNavigate("/console")}>
+          <button type="button" className="btn-hairline" onClick={() => onNavigate("/console")}>
             Open Console
           </button>
         </div>
