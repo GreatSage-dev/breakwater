@@ -1,22 +1,35 @@
 {
   "hskTestnet": {
     "chainId": 133,
-    "address": "0x400eB97BF37d99073E6f5e69f63AB1734d3CE8f0",
-    "deployTx": "0x447561880434e8f32091023ab722b589e97900b4e7cf2c0d97bc9a48a397cae6",
-    "targetPool": "0x4ff515761864e7838b0adb8b5b2b8b7a068905dc",
+    "address": "0xC1839656f2e164000F813D6327D4b52204efCa83",
+    "deployTx": "0xcaceb5550ac0b0d644fe90761388b994140a98732b58158e1a8702defaad3005",
+    "targetPool": "0x9d402031ba8735613c28fbe2aad4db140dfd3061",
+    "baseToken": "0xCA8aAceEC5Db1e91B9Ed3a344bA026c4a2B3ebF6",
+    "quoteToken": "0x93F960a8DAB5A541e93e6DdaCD54F49a1750DE81",
+    "swapRouter": "0xa6914E66690c6794244B5f66a09eAEbf66254237",
     "deployer": "0x669d7bd7480D72faC0892C3075eABC5b9609Ca92",
-    "explorerUrl": "https://testnet-explorer.hskchain.net/address/0x400eB97BF37d99073E6f5e69f63AB1734d3CE8f0",
-    "deployedAt": "2026-12-02T08:03:59.009Z",
+    "explorerUrl": "https://testnet-explorer.hskchain.net/address/0xC1839656f2e164000F813D6327D4b52204efCa83#code",
+    "deployedAt": "2026-12-02T08:52:45.013Z",
     "proofTxs": {
+      "fundVault": {
+        "hash": "0x6e8651f0399ef162c7d13f80a010bb026c935479aa6b0d1355fde87c3d218e3b",
+        "url": "https://testnet-explorer.hskchain.net/tx/0x6e8651f0399ef162c7d13f80a010bb026c935479aa6b0d1355fde87c3d218e3b"
+      },
       "calmAccelerator": {
-        "hash": "0xc3017658247011be6b41df5b57118b7d9c663fb4271b50b2317781278c27a0a2",
-        "url": "https://testnet-explorer.hskchain.net/tx/0xc3017658247011be6b41df5b57118b7d9c663fb4271b50b2317781278c27a0a2"
+        "hash": "0xaf02ec26ff46f31c0fa0f4a49e7b197dcbd56f90bae855226d710add946f55f3",
+        "url": "https://testnet-explorer.hskchain.net/tx/0xaf02ec26ff46f31c0fa0f4a49e7b197dcbd56f90bae855226d710add946f55f3"
+      },
+      "revertedGuardrailRefusal": {
+        "hash": "0xe9532c7aa093218e551405f81eea3b8c8363f0777f06c8de4ad73bf4c8bd5820",
+        "url": "https://testnet-explorer.hskchain.net/tx/0xe9532c7aa093218e551405f81eea3b8c8363f0777f06c8de4ad73bf4c8bd5820"
       },
       "shockBrakeExit": {
-        "hash": "0x178518e164d2530b66952b960751f655fe8cec8a8ef588260031802f187044ca",
-        "url": "https://testnet-explorer.hskchain.net/tx/0x178518e164d2530b66952b960751f655fe8cec8a8ef588260031802f187044ca"
+        "hash": "0x6c19497795a56ebac992c55fe538620966b2069f21ea69e1d937598986f9358e",
+        "url": "https://testnet-explorer.hskchain.net/tx/0x6c19497795a56ebac992c55fe538620966b2069f21ea69e1d937598986f9358e"
       },
-      "lastReconciliationHash": "0xf6c43f1466451026fae7d470a6985fe5d55882b9b9ffd44450a1230e2e3eabeb"
+      "finalWhskBalance18": "0",
+      "finalStableBalanceRaw": "52",
+      "lastReconciliationHash": "0x643bb2f3a64124168ac9a4e0f3dc0ccbf82508275e1b11ea63b2ba82b032269e"
     }
   }
 }

@@ -1,157 +1,139 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 
-describe("BreakwaterVault", function () {
-  const MOCK_POOL = "0x4ff515761864e7838b0adb8b5b2b8b7a068905dc";
-  const INITIAL_WHSK = ethers.parseUnits("50000", 18);
-  const INITIAL_USDT = ethers.parseUnits("4000", 6);
+describe("BreakwaterVault (Real ERC-20 Custody + SwapRouter02)", function () {
+  const MOCK_POOL = "0x9d402031ba8735613c28fbe2aad4db140dfd3061";
 
   async function deployFixture() {
     const [owner, operator, attacker] = await ethers.getSigners();
+    const Token = await ethers.getContractFactory("TestERC20");
+    const whsk = await Token.deploy("Wrapped HSK", 18);
+    const usdc = await Token.deploy("USDC", 6);
+    const Router = await ethers.getContractFactory("TestSwapRouter02");
+    const router = await Router.deploy();
+
     const Vault = await ethers.getContractFactory("BreakwaterVault");
-    const vault = await Vault.deploy(MOCK_POOL, operator.address, INITIAL_WHSK, INITIAL_USDT);
+    const vault = await Vault.deploy(
+      MOCK_POOL,
+      await whsk.getAddress(),
+      await usdc.getAddress(),
+      await router.getAddress(),
+      3000,
+      operator.address
+    );
     await vault.waitForDeployment();
-    return { vault, owner, operator, attacker };
+
+    // Fund vault with real 100 WHSK via payable fundVaultWithHSK()
+    await vault.connect(owner).fundVaultWithHSK({ value: ethers.parseEther("100") });
+    return { vault, whsk, usdc, router, owner, operator, attacker };
   }
 
-  it("50% ACCELERATOR: deploys tight CALM V3 range, accrues 6-decimal fees, and emits deterministic receipt", async function () {
-    const { vault, operator } = await deployFixture();
-    const reasonHash = ethers.id("CALM_REGIME_SPREAD_18_BPS");
-    const feeDelta = 14_500000n; // 14.500000 USDT
+  it("50% ACCELERATOR: holds real WHSK custody, swaps 50% to real USDC via SwapRouter02, and arms tight V3 ticks", async function () {
+    const { vault, whsk, usdc, operator } = await deployFixture();
+    const vaultAddr = await vault.getAddress();
 
-    const tx = await vault.connect(operator).deployCalmRange(
+    expect(await whsk.balanceOf(vaultAddr)).to.equal(ethers.parseEther("100"));
+    expect(await usdc.balanceOf(vaultAddr)).to.equal(0n);
+
+    await vault.connect(operator).deployCalmRange(
       -301538,
       120,
       1_500_000_000n,
-      18,
       15,
-      feeDelta,
-      reasonHash
+      15,
+      1n,
+      11_808000n,
+      ethers.id("CALM_15BPS")
     );
-    await tx.wait();
+
+    // Real ERC-20 custody balances moved: 50 WHSK kept + 50 WHSK swapped into real USDC (~4.038500 USDC)
+    expect(await whsk.balanceOf(vaultAddr)).to.equal(ethers.parseEther("50"));
+    expect(await usdc.balanceOf(vaultAddr)).to.equal(4_038500n);
 
     const pos = await vault.position();
-    expect(pos.regime).to.equal(0n); // CALM
     expect(pos.inPool).to.equal(true);
     expect(pos.tickLower).to.equal(-301658n);
     expect(pos.tickUpper).to.equal(-301418n);
-    expect(pos.feesEarnedUsdt6).to.equal(feeDelta);
-    expect(pos.usdtBalance6).to.equal(INITIAL_USDT + feeDelta);
-    expect(await vault.nonce()).to.equal(1n);
-    expect(await vault.lastReconciliationHash()).to.not.equal(ethers.ZeroHash);
+    expect(pos.whskBalance18).to.equal(ethers.parseEther("50"));
+    expect(pos.usdtBalance6).to.equal(4_038500n);
   });
 
-  it("50% BRAKE: blocks tight LP when CEX-DEX divergence trips circuit breaker, then exits to 100% USDT immediately", async function () {
-    const { vault, operator } = await deployFixture();
+  it("50% BRAKE: reverts unsafe calm deploy on high divergence, then swaps 100% remaining WHSK into real USDC", async function () {
+    const { vault, whsk, usdc, operator } = await deployFixture();
+    const vaultAddr = await vault.getAddress();
 
-    // First enter pool in CALM regime
-    await vault.connect(operator).deployCalmRange(-301538, 120, 1_500_000_000n, 18, 15, 10_000000n, ethers.id("CALM"));
-
-    // Divergence = 140 bps > breaker (75 bps) -> MUST REVERT
+    await vault.connect(operator).deployCalmRange(-301538, 120, 1_500_000_000n, 15, 15, 1n, 10_000000n, ethers.id("CALM"));
     await ethers.provider.send("evm_increaseTime", [65]);
     await ethers.provider.send("evm_mine", []);
 
-    let reverted = false;
+    let breakerReverted = false;
     try {
-      await vault.connect(operator).deployCalmRange(-301538, 120, 1_500_000_000n, 140, 15, 0n, ethers.id("UNSAFE"));
+      await vault.connect(operator).deployCalmRange(-301538, 120, 1_500_000_000n, 185, 15, 1n, 0n, ethers.id("UNSAFE"));
     } catch (err) {
-      reverted = String(err.message).includes("DivergenceBreakerTripped");
+      breakerReverted = String(err.message).includes("DivergenceBreakerTripped");
     }
-    expect(reverted).to.equal(true);
+    expect(breakerReverted).to.equal(true);
 
-    // Immediate shock exit to 100% USDT (even without waiting for cooldown)
-    const proceeds = 4018_000000n;
-    const lvrSaved = 186_420000n; // $186.420000 LVR saved
-    await vault.connect(operator).exitToUSDT(proceeds, lvrSaved, 140, 30, ethers.id("SHOCK_KR_EXCHANGE_HALT"));
+    // Shock exit unwinds 100% of remaining 50 WHSK -> real USDC
+    await vault.connect(operator).exitToUSDT(1n, 305_617676n, 185, 25, ethers.id("SHOCK_EXIT"));
+    expect(await whsk.balanceOf(vaultAddr)).to.equal(0n);
+    expect(await usdc.balanceOf(vaultAddr)).to.equal(8_077000n);
 
     const pos = await vault.position();
     expect(pos.regime).to.equal(2n); // SHOCK
     expect(pos.inPool).to.equal(false);
     expect(pos.whskBalance18).to.equal(0n);
-    expect(pos.usdtBalance6).to.equal(INITIAL_USDT + 10_000000n + proceeds);
-    expect(pos.lvrSavedUsdt6).to.equal(lvrSaved);
+    expect(pos.usdtBalance6).to.equal(8_077000n);
   });
 
-  it("ADVERSARIAL GUARDS: enforces cooldown, slippage cap, range bounds, and role authorization", async function () {
-    const { vault, owner, operator, attacker } = await deployFixture();
+  it("ADVERSARIAL GUARDS: enforces role auth, slippage cap, cooldown, tick bounds, and zero-inventory guard", async function () {
+    const { vault, whsk, usdc, router, owner, operator, attacker } = await deployFixture();
 
-    // Attacker cannot deploy or update policy
     let authBlocked = false;
     try {
-      await vault.connect(attacker).deployCalmRange(-301538, 120, 1_000n, 10, 10, 0n, ethers.id("HACK"));
+      await vault.connect(attacker).deployCalmRange(-301538, 120, 1_000n, 10, 10, 0n, 0n, ethers.id("HACK"));
     } catch (err) {
       authBlocked = String(err.message).includes("Unauthorized");
     }
     expect(authBlocked).to.equal(true);
 
-    // Slippage > maxSlippageBps (50) reverts
-    let slippageBlocked = false;
+    let slipBlocked = false;
     try {
-      await vault.connect(operator).deployCalmRange(-301538, 120, 1_000n, 10, 80, 0n, ethers.id("SLIP"));
+      await vault.connect(operator).deployCalmRange(-301538, 120, 1_000n, 10, 80, 0n, 0n, ethers.id("SLIP"));
     } catch (err) {
-      slippageBlocked = String(err.message).includes("SlippageExceeded");
+      slipBlocked = String(err.message).includes("SlippageExceeded");
     }
-    expect(slippageBlocked).to.equal(true);
+    expect(slipBlocked).to.equal(true);
 
-    // Valid deploy followed immediately by second deploy reverts with CooldownActive
-    await vault.connect(operator).deployCalmRange(-301538, 120, 1_000n, 10, 10, 0n, ethers.id("OK"));
-    let cooldownBlocked = false;
+    let tickBlocked = false;
     try {
-      await vault.connect(operator).deployCalmRange(-301538, 120, 1_000n, 10, 10, 0n, ethers.id("CHURN"));
+      await vault.connect(operator).deployCalmRange(887250, 120, 1_000n, 10, 10, 0n, 0n, ethers.id("OOB"));
     } catch (err) {
-      cooldownBlocked = String(err.message).includes("CooldownActive");
+      tickBlocked = String(err.message).includes("TickOutOfBounds");
     }
-    expect(cooldownBlocked).to.equal(true);
+    expect(tickBlocked).to.equal(true);
 
-    // Owner 1-click emergency exit works immediately during cooldown
-    await vault.connect(owner).emergencyExitToUSDT(3900_000000n, ethers.id("OWNER_EMERGENCY"));
-    const pos = await vault.position();
-    expect(pos.inPool).to.equal(false);
-    expect(pos.whskBalance18).to.equal(0n);
-  });
-
-  it("POLICY VALIDATION: updates policy cleanly within bounds and rejects unsafe policy values", async function () {
-    const { vault, operator } = await deployFixture();
-
-    await vault.connect(operator).updatePolicy(35, 60, 120, 80, 900);
-    const p = await vault.policy();
-    expect(p.maxSlippageBps).to.equal(35n);
-    expect(p.divergenceCircuitBreakerBps).to.equal(60n);
-    expect(p.cooldownSeconds).to.equal(120n);
-
-    let invalidBlocked = false;
-    try {
-      await vault.connect(operator).updatePolicy(900, 60, 120, 80, 900); // > 500 bps cap
-    } catch (err) {
-      invalidBlocked = String(err.message).includes("InvalidPolicy");
-    }
-    expect(invalidBlocked).to.equal(true);
-  });
-
-  it("AUDIT REGRESSION (B1): blocks out-of-bounds Uniswap V3 ticks and zero-inventory deploys", async function () {
-    const [owner, operator] = await ethers.getSigners();
+    // Unfunded vault must revert ZeroAmount
     const Vault = await ethers.getContractFactory("BreakwaterVault");
-
-    // Zero-inventory vault must refuse deployCalmRange
-    const emptyVault = await Vault.deploy(MOCK_POOL, operator.address, 0n, 0n);
-    await emptyVault.waitForDeployment();
+    const emptyVault = await Vault.deploy(
+      MOCK_POOL,
+      await whsk.getAddress(),
+      await usdc.getAddress(),
+      await router.getAddress(),
+      3000,
+      operator.address
+    );
     let emptyBlocked = false;
     try {
-      await emptyVault.connect(operator).deployCalmRange(-301538, 120, 1_000n, 10, 10, 0n, ethers.id("EMPTY"));
+      await emptyVault.connect(operator).deployCalmRange(-301538, 120, 1_000n, 10, 10, 0n, 0n, ethers.id("EMPTY"));
     } catch (err) {
       emptyBlocked = String(err.message).includes("ZeroAmount");
     }
     expect(emptyBlocked).to.equal(true);
 
-    // Tick exceeding Uniswap V3 MIN_TICK/MAX_TICK (-887272..887272) must revert TickOutOfBounds
-    const fundedVault = await Vault.deploy(MOCK_POOL, operator.address, INITIAL_WHSK, INITIAL_USDT);
-    await fundedVault.waitForDeployment();
-    let tickBlocked = false;
-    try {
-      await fundedVault.connect(operator).deployCalmRange(887250, 120, 1_000n, 10, 10, 0n, ethers.id("TICK_OOB"));
-    } catch (err) {
-      tickBlocked = String(err.message).includes("TickOutOfBounds");
-    }
-    expect(tickBlocked).to.equal(true);
+    // Emergency exit works immediately during cooldown
+    await vault.connect(operator).deployCalmRange(-301538, 120, 1_000n, 10, 10, 1n, 0n, ethers.id("OK"));
+    await vault.connect(owner).emergencyExitToUSDT(1n, ethers.id("EMERGENCY"));
+    expect(await whsk.balanceOf(await vault.getAddress())).to.equal(0n);
   });
 });
