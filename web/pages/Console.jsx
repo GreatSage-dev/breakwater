@@ -71,6 +71,44 @@ export function Console({
     return () => clearInterval(id);
   }, [nightPlaying]);
 
+  function mergeSessionState(nextState, newReceipt = null, policyOnly = false) {
+    if (!vaultState) {
+      onStateChange(nextState);
+      return;
+    }
+    if (policyOnly && !newReceipt) {
+      onStateChange({
+        ...vaultState,
+        policy: nextState.policy
+      });
+      return;
+    }
+    const prevReceipts = vaultState.receipts || [];
+    const mergedReceipts = newReceipt
+      ? [
+          { ...newReceipt, nonce: prevReceipts.length + 1 },
+          ...prevReceipts.filter((r) => r.reconciliationHash !== newReceipt.reconciliationHash)
+        ].slice(0, 50)
+      : prevReceipts;
+
+    const add6 = (a, b) => (Number(a || 0) + Number(b || 0)).toFixed(6);
+    const mergedPosition = newReceipt
+      ? {
+          ...nextState.position,
+          feesEarnedUsdt: add6(vaultState.position?.feesEarnedUsdt, newReceipt.feeDeltaUsdt),
+          passiveFeesUsdt: add6(vaultState.position?.passiveFeesUsdt, newReceipt.passiveFeeDeltaUsdt),
+          lvrSavedUsdt: add6(vaultState.position?.lvrSavedUsdt, newReceipt.lvrSavedDeltaUsdt)
+        }
+      : nextState.position;
+
+    onStateChange({
+      ...nextState,
+      position: mergedPosition,
+      receipts: mergedReceipts,
+      lastReconciliationHash: newReceipt?.reconciliationHash || nextState.lastReconciliationHash
+    });
+  }
+
   async function runEvaluate(customHeadline, customShockBps, customOverrideSpreadBps = null) {
     setBusy(true);
     setFeedback(null);
@@ -87,7 +125,7 @@ export function Console({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Evaluation failed");
-      onStateChange(data.state);
+      mergeSessionState(data.state, data.receipt, false);
       const r = data.receipt;
       setFeedback({
         tone: r.stroke === "BRAKE" ? "error" : "calm",
@@ -116,7 +154,7 @@ export function Console({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Copilot request failed");
-      onStateChange(data.state);
+      mergeSessionState(data.state, data.actionReceipt || null, !data.actionReceipt);
       setChatInput("");
       setFeedback({
         tone: data.refused?.length ? "error" : "calm",
@@ -143,7 +181,7 @@ export function Console({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Emergency exit failed");
-      onStateChange(data.state);
+      mergeSessionState(data.state, data.receipt, false);
       setFeedback({
         tone: "error",
         text: `Emergency unwind complete: 100% inventory secured in USDT ($${data.state.position.usdtBalance}). Receipt ${data.receipt.reconciliationHash.slice(0, 14)}…`
