@@ -28,8 +28,9 @@ Every `S` and `B` finding below was fixed and locked behind a regression test th
 
 ## Media & Submission Compliance Checklist (`M`)
 
-- [x] **Live Testnet `133` Verification:** Source-verified `BreakwaterVault` (`0x400eB97BF37d99073E6f5e69f63AB1734d3CE8f0`, `is_verified: true`) + live Calm Accelerator & Shock Brake txs recorded in `data/deployments.json` and `README.md` *(Mainnet `177` deploy script ready via `node scripts/deploy-and-prove.mjs mainnet`)*.
-- [x] **Live Deployed Web URL + Real `POST` Routes:** Zero static-JSON fakeouts — `8/8` live routes (`GET /`, `/console`, `/api/health`, `/api/telemetry`, `/api/state`, `POST /api/evaluate` CALM + SHOCK, `POST /api/chat` GUARDRAIL) verified `200 OK` on `https://usebreakwater.vercel.app/`.
-- [x] **Honest Labeling:** Explicitly separates *Live Mainnet 177 Telemetry + Live Gate.io Spot* from *Simulated 15 bps Calm / Overnight Stress Drill* in UI and `README.md`.
-- [ ] **Demo Video Compliance:** `<= 3 min` crisp walkthrough (`60–90s` target), `-14 LUFS` normalized audio, showing live `usebreakwater.vercel.app` + Blockscout verified contract/txs.
-- [ ] **Triple Proof & DoraHacks Submit:** Public GitHub (`23+` atomic commits on `GreatSage-dev/breakwater`), live URL (`https://usebreakwater.vercel.app/`), demo video URL — run `submit-audit.mjs` and submit >= 2h before `2026-12-03 04:00 UTC` (`13:00 KST`).
+- [x] **Live Testnet `133` Real ERC-20 Custody & Swap Verification:** Source-verified `BreakwaterVault` (`0xC1839656f2e164000F813D6327D4b52204efCa83`, `is_verified: true`) wired to verified `WHSK`, `USDC`, and `SwapRouter02` with live Fund (`0.02 HSK`), Calm 50% Swap, Mined Reverted Guardrail Refusal (`185 bps`), and Shock 100% Unwind receipts in `data/deployments.json` and `README.md`.
+- [x] **Reproducible 7-Day Replay (`data/backtest-7d.json`):** Replayed 168 real Gate.io `HSK_USDT` 1h candles (`$195,025` vol): Passive `-$320.79` net vs. Breakwater `+$5.41` net (`+$326.20` outperformance, `1.44×` realized 7d fees, `$305.62` LVR avoided, `19` exits).
+- [x] **Live Deployed Web URL + Real `POST` Routes:** Zero static-JSON fakeouts — live `GET` and interactive `POST` routes verified `200 OK` on `https://usebreakwater.vercel.app/`.
+- [x] **Honest Labeling:** Cites 2021 Topaze Blue / Bancor study for `49.5%`, reports measured 7-day replay numbers instead of theoretical `4×`, and separates *Live Mainnet 177 Telemetry* from *Simulated Overnight Stress Drill*.
+- [ ] **Demo Video Compliance:** `<= 3 min` crisp walkthrough (`60–90s` target), `-14 LUFS` normalized audio, showing live `usebreakwater.vercel.app` + Blockscout verified contract/txs (including mined reverted refusal tx).
+- [ ] **Triple Proof & DoraHacks Submit:** Public GitHub (`25+` atomic commits on `GreatSage-dev/breakwater`), live URL (`https://usebreakwater.vercel.app/`), demo video URL — run `submit-audit.mjs` and submit >= 2h before `2026-12-03 04:00 UTC` (`13:00 KST`).

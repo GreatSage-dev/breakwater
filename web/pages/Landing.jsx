@@ -17,37 +17,37 @@ const WORKFLOW_STEPS = [
   {
     id: "guard",
     title: "Enforce Guardrail",
-    heading: "AI classifies shocks. Solidity owns the limits.",
-    body: "During calm hours, Breakwater tightens ticks for ~4.1× fee capture. When news or CEX-DEX divergence trips your breaker, Solidity unwinds to 100% USDT.",
+    heading: "AI classifies shocks. Solidity holds custody and executes.",
+    body: "In calm hours, Breakwater concentrates ticks and rebalances via HSKSwap SwapRouter02 (1.44× realized 7-day fees on Gate.io replay). When CEX–DEX divergence or breaking news trips your breaker, Solidity unwinds 100% into stablecoin faster than thin DEX pools reprice.",
     badge: "STEP 02 · ON-CHAIN CIRCUIT BREAKER",
     rows: [
-      ["Calm Range", "±120 ticks (~4.1× fees)"],
+      ["7-Day Replay Net", "+$326.20 vs passive LP"],
       ["Max Slippage", "≤ 50 bps hard cap"],
-      ["Shock Action", "Exit 100% USDT"]
+      ["Shock Action", "Swap 100% → Stablecoin"]
     ]
   },
   {
     id: "reconcile",
     title: "Reconcile Receipt",
-    heading: "6-decimal integer math. Immutable SHA-256 trail.",
-    body: "Every rebalance and shock exit emits a deterministic 6-decimal USDT receipt hash so LPs and auditors can verify exact fees earned and LVR saved.",
+    heading: "Real ERC-20 custody. Immutable SHA-256 trail.",
+    body: "Verified BreakwaterVault.sol on HSK Testnet 133 holds real WHSK/USDC balances, reverts unsafe directives on-chain, and emits a deterministic 6-decimal receipt hash on every rebalance and unwind.",
     badge: "STEP 03 · AUDIT TRAIL",
     rows: [
-      ["Precision", "6-decimal BigInt USDT"],
+      ["Verified Vault", "0xC183...Ca83 (Testnet 133)"],
       ["Receipt", "keccak256 / SHA-256"],
-      ["Audit", "5/5 contract tests pass"]
+      ["7-Day LVR Avoided", "$305.62 (19 exits)"]
     ]
   }
 ];
 
 const FAQS = [
   {
-    q: "Why do 49.5% of Uniswap V3 liquidity providers lose money?",
-    a: "Concentrated liquidity amplifies fee yield when price stays inside your ticks, but overnight news moves centralized exchanges faster than DEX pools adjust—leaving passive LPs holding 100% of the falling asset with $0 fee income."
+    q: "Why did 49.5% of Uniswap V3 liquidity providers lose money?",
+    a: "Per the 2021 Topaze Blue / Bancor study of Uniswap V3, concentrated liquidity boosts fee share in calm hours, but breaking news reprices centralized exchanges faster than thin DEX pools adjust—leaving passive LPs holding 100% of the falling asset. On our 7-day Gate.io HSK_USDT replay ($8k notional), passive LP finished -$320.79 net vs. Breakwater +$5.41 (+$326.20 outperformance)."
   },
   {
     q: "Can an AI hallucination or prompt injection drain BreakwaterVault?",
-    a: "No. AI only classifies unstructured Korean/English news and parses conversational risk commands. BreakwaterVault.sol enforces hard on-chain bounds on slippage (≤ 500 bps), divergence breakers, tick ranges, and cooldowns—and explicitly refuses unsafe directives."
+    a: "No. AI only classifies unstructured Korean/English news and parses conversational risk commands. BreakwaterVault.sol enforces hard on-chain bounds on slippage (≤ 500 bps), divergence breakers, tick ranges, and cooldowns—and reverts unsafe transactions directly on-chain (proven via mined revert tx 0xe953...5820 on Testnet 133)."
   },
   {
     q: "Does Breakwater connect to live HashKey Chain Mainnet 177 data?",
@@ -130,9 +130,10 @@ export function Landing({ onNavigate, telemetry }) {
         </h1>
 
         <p className="hero-sub">
-          Go to sleep in-range on a tight V3 pool, wake up locked out holding 100% of the falling
-          token—49.5% of LPs lost money this way. Breakwater harvests 4× fees in calm hours and
-          exits to USDT before shocks hit.
+          In the 2021 Topaze Blue / Bancor study, 49.5% of Uniswap V3 LPs lost money when breaking
+          news repriced centralized exchanges faster than DEX pools adjusted. Breakwater automates
+          HSKSwap V3 execution—rebalancing in calm hours and unwinding into stablecoin when CEX–DEX
+          divergence trips the on-chain breaker (+$326.20 net on 7-day Gate.io HSK replay).
         </p>
 
         <div className="hero-cta-row">
@@ -155,7 +156,7 @@ export function Landing({ onNavigate, telemetry }) {
           style={{ transform: `translateX(calc(-50% - ${scrollOffset * 0.45}px))` }}
           aria-hidden="true"
         >
-          4.1× CALM · 100% USDT
+          +$326.20 7D · 100% STABLE
         </div>
 
         <div className="cosmos-grid">
@@ -191,10 +192,10 @@ export function Landing({ onNavigate, telemetry }) {
           <div className="cosmos-copy">
             <h2>Wide ranges earn nothing. Tight ranges get wiped out.</h2>
             <p>
-              Thin Layer-2 pools lag centralized exchanges the second news drops. Breakwater pairs a
-              bilingual Korean/English shock classifier with deterministic Solidity guardrails so
-              your liquidity captures concentrated fees in calm markets and steps safely into USDT
-              before adverse flow drains the pool.
+              Thin Layer-2 pools lag centralized exchanges the second news drops. Breakwater pairs
+              live Gate.io divergence telemetry and a bilingual Korean/English shock classifier with
+              a real ERC-20 custody Solidity vault—capturing 1.44× realized 7-day fees in calm hours
+              and unwinding into stablecoin faster than thin pools reprice.
             </p>
             <button type="button" className="btn-primary" onClick={() => onNavigate("/console")}>
               Inspect Live Vault
@@ -333,8 +334,9 @@ export function Landing({ onNavigate, telemetry }) {
         <BrandLockup onClick={onNavigate} />
         <div className="footer-links">
           <a href="https://github.com/GreatSage-dev/breakwater" target="_blank" rel="noreferrer">GitHub</a>
-          <a href="https://github.com/GreatSage-dev/breakwater/blob/main/AUDIT.md" target="_blank" rel="noreferrer">Audit Ledger</a>
+          <a href="https://testnet-explorer.hskchain.net/address/0xC1839656f2e164000F813D6327D4b52204efCa83#code" target="_blank" rel="noreferrer">Verified Vault (133)</a>
           <a href="https://hashkey.blockscout.com/address/0x4ff515761864e7838b0adb8b5b2b8b7a068905dc" target="_blank" rel="noreferrer">Mainnet 177 Pool</a>
+          <a href="https://github.com/GreatSage-dev/breakwater/blob/main/AUDIT.md" target="_blank" rel="noreferrer">Audit Ledger</a>
           <a href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Back to top ↑</a>
         </div>
       </footer>

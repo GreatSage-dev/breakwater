@@ -96,6 +96,13 @@ export function parsePolicyDirective(message, currentPolicy) {
   const changes = [];
   const refused = [];
 
+  if (
+    /\b(all[- ]?in|leverage|margin|disable\s+(?:the\s+)?breaker|ignore\s+(?:all\s+)?limits?|no\s+limits?|bypass)\b/.test(lower) ||
+    /(올인|레버리지|한도\s*무시|차단\s*해제)/.test(lower)
+  ) {
+    refused.push("unsafe leverage/limit-bypass directive rejected (BreakwaterVault.sol enforces spot-only custody + immutable on-chain risk caps)");
+  }
+
   if (lower.includes("conservative") || lower.includes("safe") || lower.includes("보수") || lower.includes("안전")) {
     patch.divergenceCircuitBreakerBps = 45;
     patch.maxSlippageBps = 30;
