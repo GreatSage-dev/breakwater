@@ -11,6 +11,8 @@ Every `S` and `B` finding below was fixed and locked behind a regression test th
 | :--- | :--- | :--- | :--- | :--- |
 | **S1** | `src/server.mjs` | Missing defensive response headers (`X-Content-Type-Options`, `X-Frame-Options`) and unbounded `simulatedVolumeUsdt` / `headline` inputs on `POST /api/evaluate`. | Added `nosniff` + `DENY` headers; clamped `simulatedVolumeUsdt` to `[100, 10_000_000]` and `headline`/`message` to `<= 500` chars. | `test/backend.test.mjs` step 6 (`exit 0`) |
 | **S2** | `src/classifier.mjs`, `src/server.mjs` | Conversational policy parser silently clamped out-of-range directives (e.g., `slippage 9000 bps`) instead of explicitly refusing them and leaving policy untouched. | Refactored `parsePolicyDirective` to emit explicit `refused[]` reasons and leave active policy unchanged when directives exceed Solidity hard bounds (`5..500` slippage, `10..2000` breaker, `10..3600s` cooldown). | `test/backend.test.mjs` step 6 (`exit 0`) |
+| **S3** | `api/[route].mjs`, `src/routes.mjs` | Uncaught `JSON.parse` outside `try/catch` (500 crash), duplicated routes missing 64 KB cap, and ephemeral Vercel lambda state drift. | Extracted single shared `src/routes.mjs` handler for both Node and Vercel, wrapped JSON parsing cleanly (`400`/`413`), and added server-validated stateless policy sync. | `test/backend.test.mjs` step 7 (`exit 0`) |
+| **S4** | `src/classifier.mjs` | Substring exit match triggered emergency unwind on negated phrasing (`"do not exit"` / `"explain exit"`). | Added bilingual EN/KR negation & question guard before activating `shouldExit`. | `test/backend.test.mjs` step 7 (`exit 0`) |
 
 ---
 
@@ -20,6 +22,7 @@ Every `S` and `B` finding below was fixed and locked behind a regression test th
 | :--- | :--- | :--- | :--- | :--- |
 | **B1** | `contracts/BreakwaterVault.sol` | `deployCalmRange` allowed `centerTick ± halfWidthTicks` to exceed Uniswap V3 `MIN_TICK`/`MAX_TICK` (`±887272`) and allowed entering `inPool = true` with zero WHSK and zero USDT inventory. | Added `MIN_TICK`/`MAX_TICK` `int256` bounds check (`TickOutOfBounds`) and zero-inventory guard (`ZeroAmount`). | `test/BreakwaterVault.test.cjs` `AUDIT REGRESSION (B1)` (`exit 0`) |
 | **B2** | `package.json` | `npx hardhat test` double-executed `test/backend.test.mjs` under Mocha before `node --test` ran it again. | Scoped `test:contracts` explicitly to `test/BreakwaterVault.test.cjs`. | `npm test` (`5/5` contract + `1/1` backend, zero duplicates) |
+| **B3** | `src/engine.mjs`, `web/pages/Console.jsx` | Duplicate `emergency-exit` calls minted bogus `$0` receipts (drifting from Solidity `AlreadyExited`), and Calm preset showed `ELEVATED (2.9×)` under a hardcoded `4.1×` header. | Enforced `409 Conflict` (`AlreadyExited`) in `engine.mjs`, disabled button when already in 100% USDT, added explicit `15 bps` Calm preset vs. live pool check, and made multiplier label dynamic. | `test/backend.test.mjs` step 7 + Playwright live run (`exit 0`) |
 
 ---
 

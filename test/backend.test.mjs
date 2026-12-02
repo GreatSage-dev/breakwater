@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createBreakwaterServer } from "../src/server.mjs";
+import { handleApiRequest } from "../src/routes.mjs";
+import { BreakwaterEngine } from "../src/engine.mjs";
 
 // Deterministic live-shaped telemetry fixture (exact Mainnet 177 pool format) for fast, zero-flaky CI tests
 const CALM_TELEMETRY = {
@@ -110,4 +112,52 @@ test("Breakwater Backend API: 50% Accelerator (CALM) + 50% Brake (SHOCK) + Bilin
     body: JSON.stringify({ headline: "Normal flow", simulatedVolumeUsdt: 999_999_999_999 })
   }).then((r) => r.json());
   assert.ok(Number(hugeVolRes.receipt.feeDeltaUsdt) < 100_000, "Volume must be clamped to <= $10M");
+
+  // 7. SENIOR GAP AUDIT REGRESSIONS (#1 malformed JSON, #2 negated exit, #3 double AlreadyExited, #4 stateless policy)
+  const badJson = await handleApiRequest({
+    method: "POST",
+    pathname: "/api/evaluate",
+    rawBody: "{not valid json",
+    engine: new BreakwaterEngine(),
+    telemetryProvider: async () => CALM_TELEMETRY
+  });
+  assert.equal(badJson.status, 400);
+  assert.match(badJson.data.error, /Malformed JSON/);
+
+  // Negated exit phrasing MUST NOT trigger emergency unwind
+  const negatedExit = await fetch(`${baseUrl}/api/chat`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "Please do not exit or pull liquidity right now" })
+  }).then((r) => r.json());
+  assert.equal(negatedExit.actionReceipt, null);
+  assert.equal(negatedExit.state.position.inPool, true);
+
+  // First emergency-exit succeeds; immediate second call returns 409 AlreadyExited
+  const exit1 = await fetch(`${baseUrl}/api/emergency-exit`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ reason: "First unwind" })
+  });
+  assert.equal(exit1.status, 200);
+
+  const exit2 = await fetch(`${baseUrl}/api/emergency-exit`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ reason: "Duplicate unwind" })
+  });
+  assert.equal(exit2.status, 409);
+
+  // Fresh stateless lambda honors validated client policy override
+  const freshLambda = new BreakwaterEngine();
+  const statelessEval = await handleApiRequest({
+    method: "POST",
+    pathname: "/api/evaluate",
+    rawBody: { headline: "Normal flow", shockMoveBps: 50, policy: { divergenceCircuitBreakerBps: 40 } },
+    engine: freshLambda,
+    telemetryProvider: async () => CALM_TELEMETRY
+  });
+  assert.equal(statelessEval.status, 200);
+  assert.equal(statelessEval.data.receipt.stroke, "BRAKE");
+  assert.equal(statelessEval.data.receipt.breakerBps, 40);
 });

@@ -69,6 +69,12 @@ export class BreakwaterEngine {
   }
 
   getSnapshot() {
+    const activeHalfWidth =
+      this.position.inPool && this.position.tickUpper > this.position.tickLower
+        ? Math.floor((this.position.tickUpper - this.position.tickLower) / 2)
+        : this.policy.targetHalfWidthTicks;
+    const activeMultiplier = (computeFeeMultiplierBps(activeHalfWidth) / 10000).toFixed(1) + "×";
+
     return {
       nonce: this.nonce,
       policy: { ...this.policy },
@@ -77,6 +83,7 @@ export class BreakwaterEngine {
         inPool: this.position.inPool,
         tickLower: this.position.tickLower,
         tickUpper: this.position.tickUpper,
+        activeFeeMultiplier: activeMultiplier,
         whskBalance: (Number(this.position.whskBalance18 / 10n ** 15n) / 1000).toFixed(3),
         usdtBalance: formatUsdt6(this.position.usdtBalance6),
         feesEarnedUsdt: formatUsdt6(this.position.feesEarnedUsdt6),
@@ -106,8 +113,9 @@ export class BreakwaterEngine {
   }
 
   // Deterministic state transition executing either 50% Accelerator (CALM/ELEVATED) or 50% Brake (SHOCK).
-  evaluateAndAct({ telemetry, classification, simulatedVolumeUsdt = 12000, shockMoveBps = 0 }) {
-    const effectiveSpreadBps = Math.max(telemetry.absSpreadBps, shockMoveBps);
+  evaluateAndAct({ telemetry, classification, simulatedVolumeUsdt = 12000, shockMoveBps = 0, overrideSpreadBps = null }) {
+    const baseSpread = overrideSpreadBps !== null ? overrideSpreadBps : telemetry.absSpreadBps;
+    const effectiveSpreadBps = Math.max(baseSpread, shockMoveBps);
     const breakerTripped =
       classification.regime === "SHOCK" ||
       effectiveSpreadBps > this.policy.divergenceCircuitBreakerBps;
@@ -228,6 +236,11 @@ export class BreakwaterEngine {
   }
 
   emergencyExit(telemetry, reason = "Manual 1-click owner emergency unwind to 100% USDT") {
+    if (!this.position.inPool && this.position.whskBalance18 === 0n) {
+      const err = new Error("Already in 100% USDT safety mode (matches BreakwaterVault.AlreadyExited)");
+      err.statusCode = 409;
+      throw err;
+    }
     return this.evaluateAndAct({
       telemetry,
       classification: {

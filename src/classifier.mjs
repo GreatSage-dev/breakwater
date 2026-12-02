@@ -141,12 +141,16 @@ export function parsePolicyDirective(message, currentPolicy) {
     }
   }
 
-  const shouldExit =
-    lower.includes("exit") ||
-    lower.includes("unwind") ||
-    lower.includes("pull") ||
+  const hasNegationOrQuestion =
+    /\b(don't|dont|do not|never|not|avoid|explain|how|why|what)\b/.test(lower) ||
+    /(안|하지\s*마|말고|설명|어떻게)/.test(lower);
+
+  const hasExitVerb =
+    /\b(exit|unwind|pull)\b/.test(lower) ||
     lower.includes("철수") ||
     lower.includes("전량 매도");
+
+  const shouldExit = hasExitVerb && !hasNegationOrQuestion;
 
   return {
     patch,

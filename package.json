@@ -9,6 +9,7 @@
     "test:contracts": "npx hardhat test test/BreakwaterVault.test.cjs",
     "test:backend": "node --test test/backend.test.mjs",
     "test": "npm run test:contracts && npm run test:backend",
+    "verify": "npm run compile && npm run build:web && npm test",
     "start": "node src/server.mjs",
     "dev:web": "vite",
     "build:web": "vite build",
