@@ -5,6 +5,7 @@
   "description": "AI-Protected Autonomous Liquidity & Inventory Manager for HSKSwap V3 on HashKey Chain",
   "scripts": {
     "probe": "node scripts/phase0-probe.mjs",
+    "backtest": "node scripts/backtest-7d.mjs",
     "compile": "npx hardhat compile",
     "test:contracts": "npx hardhat test test/BreakwaterVault.test.cjs",
     "test:backend": "node --test test/backend.test.mjs",
@@ -13,10 +14,8 @@
     "start": "node src/server.mjs",
     "dev:web": "vite",
     "build:web": "vite build",
-    "deploy:testnet": "npx hardhat run scripts/deploy.cjs --network hskTestnet",
-    "deploy:mainnet": "npx hardhat run scripts/deploy.cjs --network hskMainnet",
-    "prove:testnet": "npx hardhat run scripts/prove-onchain.cjs --network hskTestnet",
-    "prove:mainnet": "npx hardhat run scripts/prove-onchain.cjs --network hskMainnet"
+    "deploy:testnet": "node scripts/deploy-and-prove.mjs testnet",
+    "deploy:mainnet": "node scripts/deploy-and-prove.mjs mainnet"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "^2.2.11",

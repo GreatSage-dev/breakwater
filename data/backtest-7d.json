@@ -1,0 +1,35 @@
+{
+  "source": "Gate.io live HSK_USDT 1h OHLCV",
+  "endpoint": "https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=HSK_USDT&interval=1h&limit=168",
+  "windowStart": "2026-11-25T09:00:00.000Z",
+  "windowEnd": "2026-12-02T08:00:00.000Z",
+  "hoursAnalyzed": 168,
+  "totalVolumeUsdt": 195025.48,
+  "priceStart": 0.08017,
+  "priceEnd": 0.08095,
+  "priceLow": 0.07356,
+  "priceHigh": 0.084,
+  "assumptions": {
+    "startingNotionalUsdt": 8000,
+    "feeTierBps": 30,
+    "passiveWideBandPct": 10,
+    "breakwaterTightBandPct": 1.2,
+    "breakerThresholdBps": 75,
+    "effectiveCalmMultiplier": 4.09
+  },
+  "results": {
+    "calmHours": 142,
+    "hoursFullyInRange": 140,
+    "shockExitsTriggered": 19,
+    "passiveOutOfRangeHours": 0,
+    "passiveFeesUsdt": 46.806116,
+    "breakwaterFeesUsdt": 67.387572,
+    "measuredFeeMultiplier": 1.44,
+    "passiveLvrCostUsdt": 367.593158,
+    "breakwaterLvrCostUsdt": 61.975482,
+    "lvrAvoidedUsdt": 305.617676,
+    "passiveNetUsdt": -320.787043,
+    "breakwaterNetUsdt": 5.41209,
+    "netOutperformanceUsdt": 326.199133
+  }
+}
