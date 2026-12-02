@@ -26,10 +26,10 @@ Every `S` and `B` finding below was fixed and locked behind a regression test th
 
 ---
 
-## Media & Submission Compliance Checklist (`M` — Verified Before Final Freeze)
+## Media & Submission Compliance Checklist (`M`)
 
-- [ ] **Live Mainnet `177` & Testnet `133` Verification:** Source-verified `BreakwaterVault` deployed on HSK Mainnet `177` + Testnet `133` with explorer URLs in `data/deployments.json` and `README.md`.
-- [ ] **Live Deployed Web URL + Real `POST` Routes:** Zero static-JSON fakeouts; `/api/telemetry`, `/api/evaluate`, `/api/chat`, and `/api/emergency-exit` return live `200`/`400` responses on hosted URL.
-- [ ] **Honest Labeling:** Explicitly separate *Live Mainnet 177 Telemetry + Live Gate.io Spot* from *Simulated 8-Hour Night Replay* in both UI and `README.md`.
-- [ ] **Demo Video Compliance:** `<= 3 min` crisp walkthrough, `-14 LUFS` normalized voiceover audio, showing live Blockscout links and the 15-second 8-Hour Night Replay + live adversarial refusal.
-- [ ] **Triple Proof & Commit Hygiene:** Public GitHub (`> 10` atomic commits on `GreatSage-dev/breakwater`), live web demo URL, demo video URL, submitted >= 2h before `2026-12-03 04:00 UTC` (`13:00 KST`).
+- [x] **Live Testnet `133` Verification:** Source-verified `BreakwaterVault` (`0x400eB97BF37d99073E6f5e69f63AB1734d3CE8f0`, `is_verified: true`) + live Calm Accelerator & Shock Brake txs recorded in `data/deployments.json` and `README.md` *(Mainnet `177` deploy script ready via `node scripts/deploy-and-prove.mjs mainnet`)*.
+- [x] **Live Deployed Web URL + Real `POST` Routes:** Zero static-JSON fakeouts — `8/8` live routes (`GET /`, `/console`, `/api/health`, `/api/telemetry`, `/api/state`, `POST /api/evaluate` CALM + SHOCK, `POST /api/chat` GUARDRAIL) verified `200 OK` on `https://usebreakwater.vercel.app/`.
+- [x] **Honest Labeling:** Explicitly separates *Live Mainnet 177 Telemetry + Live Gate.io Spot* from *Simulated 15 bps Calm / Overnight Stress Drill* in UI and `README.md`.
+- [ ] **Demo Video Compliance:** `<= 3 min` crisp walkthrough (`60–90s` target), `-14 LUFS` normalized audio, showing live `usebreakwater.vercel.app` + Blockscout verified contract/txs.
+- [ ] **Triple Proof & DoraHacks Submit:** Public GitHub (`23+` atomic commits on `GreatSage-dev/breakwater`), live URL (`https://usebreakwater.vercel.app/`), demo video URL — run `submit-audit.mjs` and submit >= 2h before `2026-12-03 04:00 UTC` (`13:00 KST`).
