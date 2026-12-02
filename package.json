@@ -14,7 +14,9 @@
     "dev:web": "vite",
     "build:web": "vite build",
     "deploy:testnet": "npx hardhat run scripts/deploy.cjs --network hskTestnet",
-    "deploy:mainnet": "npx hardhat run scripts/deploy.cjs --network hskMainnet"
+    "deploy:mainnet": "npx hardhat run scripts/deploy.cjs --network hskMainnet",
+    "prove:testnet": "npx hardhat run scripts/prove-onchain.cjs --network hskTestnet",
+    "prove:mainnet": "npx hardhat run scripts/prove-onchain.cjs --network hskMainnet"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "^2.2.11",
