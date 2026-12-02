@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useAccount, useChainId } from "wagmi";
 import { BrandLockup } from "../components/BrandMark.jsx";
 
 const NIGHT_EVENTS = [
@@ -37,9 +39,9 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
   const [feedback, setFeedback] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  // Real MetaMask / HSK Chain wallet state (zero blocking wall)
-  const [walletAddr, setWalletAddr] = useState(null);
-  const [walletNote, setWalletNote] = useState("");
+  // Live wagmi + RainbowKit wallet state (zero blocking wall — demo session works out of the box)
+  const { address: walletAddr, isConnected } = useAccount();
+  const chainId = useChainId();
 
   // Overnight Stress Drill (11 PM -> 7 AM)
   const [nightMinute, setNightMinute] = useState(0);
@@ -59,30 +61,6 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
     }, 180);
     return () => clearInterval(id);
   }, [nightPlaying]);
-
-  async function connectWallet() {
-    if (!window.ethereum) {
-      setWalletNote("No browser wallet detected — active zero-friction vault session is ready below.");
-      return;
-    }
-    try {
-      const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
-      if (accounts?.[0]) {
-        setWalletAddr(accounts[0]);
-        setWalletNote("Connected. Target network: HashKey Chain Mainnet (177) / Testnet (133).");
-        try {
-          await window.ethereum.request({
-            method: "wallet_switchEthereumChain",
-            params: [{ chainId: "0xb1" }]
-          });
-        } catch {
-          // User may remain on Testnet 133 or add network manually
-        }
-      }
-    } catch (err) {
-      setWalletNote(err?.message || "Wallet connection dismissed.");
-    }
-  }
 
   async function runEvaluate(customHeadline, customShockBps) {
     setBusy(true);
@@ -214,9 +192,7 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
           </a>
         </nav>
         <div className="nav-actions">
-          <button type="button" className="btn-hairline" onClick={connectWallet}>
-            {walletAddr ? `${walletAddr.slice(0, 6)}…${walletAddr.slice(-4)}` : "Connect Wallet"}
-          </button>
+          <ConnectButton showBalance={false} chainStatus="icon" accountStatus="address" />
         </div>
       </header>
 
@@ -231,7 +207,11 @@ export function Console({ onNavigate, telemetry, vaultState, onStateChange, onRe
               </span>
             </div>
             <h1 className="console-title">WHSK / USDT 0.30% Vault</h1>
-            {walletNote && <div className="metric-sub">{walletNote}</div>}
+            <div className="metric-sub mono">
+              {isConnected
+                ? `Signer ${walletAddr?.slice(0, 6)}…${walletAddr?.slice(-4)} · Chain ${chainId === 177 ? "HSK Mainnet (177)" : chainId === 133 ? "HSK Testnet (133)" : chainId}`
+                : "Zero-wallet vault session active · Connect OKX / MetaMask / Rabby anytime via RainbowKit"}
+            </div>
           </div>
 
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
